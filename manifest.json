@@ -104,6 +104,11 @@
       "name": "dashboards",
       "profile": "library",
       "note": "@strutvane/dashboards: declared admin dashboards computed on the server, authorized like the CRUD API (RFC-0013)."
+    },
+    {
+      "name": "observability",
+      "profile": "library",
+      "note": "@strutvane/observability: OpenTelemetry traces and metrics over OTLP/HTTP JSON, and a Prometheus endpoint closed by default (RFC-0015)."
     }
   ],
   "files": [
