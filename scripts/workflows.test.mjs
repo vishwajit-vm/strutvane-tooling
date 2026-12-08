@@ -219,6 +219,23 @@ describe('canonical CI: the production-readiness gates (hub docs/19)', () => {
     }
   })
 
+  test('integration: test:integration runs on Linux with Docker required, only where defined (#5)', () => {
+    const job = doc.jobs.integration
+    assert.equal(job['runs-on'], 'ubuntu-latest')
+    assert.equal(job.env?.STRUTVANE_TEST_DOCKER, 'require')
+    const probe = job.steps.find((s) => s.id === 'suite')
+    assert.match(probe.run, /scripts\?\.\['test:integration'\]/)
+    const at = (cmd) => job.steps.findIndex((s) => s.run === cmd)
+    for (const cmd of ['npm ci', 'npm run build', 'npm run test:integration']) {
+      const step = job.steps[at(cmd)]
+      assert.ok(step, `runs ${cmd}`)
+      assert.equal(step.if, "steps.suite.outputs.present == 'true'", `${cmd} only when defined`)
+    }
+    assert.ok(
+      at('npm ci') < at('npm run build') && at('npm run build') < at('npm run test:integration'),
+    )
+  })
+
   test('no gate is allowed to fail softly', () => {
     for (const [name, job] of Object.entries(doc.jobs)) {
       assert.equal(job['continue-on-error'], undefined, name)
