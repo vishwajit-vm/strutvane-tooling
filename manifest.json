@@ -89,6 +89,21 @@
       "name": "charts",
       "profile": "library",
       "note": "@strutvane/charts: KPI cards and chart widgets for admin screens."
+    },
+    {
+      "name": "queue-dashboard",
+      "profile": "library",
+      "note": "@strutvane/queue-dashboard: a dashboard for queues, jobs, failures and workers."
+    },
+    {
+      "name": "inspector",
+      "profile": "library",
+      "note": "@strutvane/inspector: records requests, queries, jobs, notifications and exceptions in dev and staging (RFC-0012)."
+    },
+    {
+      "name": "dashboards",
+      "profile": "library",
+      "note": "@strutvane/dashboards: declared admin dashboards computed on the server, authorized like the CRUD API (RFC-0013)."
     }
   ],
   "files": [
