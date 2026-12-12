@@ -1,23 +1,32 @@
-# NEXT.md: strutvane-tooling, branch `feat/more-targets`
+# NEXT.md: strutvane-tooling, branch `fix/refuse-unversioned`
 
 Facts here are checked against git and the gate output; anything the coordinator has not re-run
 is *(agent-reported)*.
 
+## Why
+With `RELEASE_ENABLED=true`, merging a feature PR into a never-versioned add-on would stage its
+`0.0.0` as `latest`: the only version below it on npm is the `0.0.0-reserved.N` placeholder, so
+"never move latest backwards" doesn't catch it (lesson in hub HANDOFF §5, 2026-12-09).
+
 ## Done
-- New `library` targets: `social-login`, `search`, `import-export`, `redis`, `health`, `charts`
-  (`files` was already one). `manifest.test.mjs`: the add-ons are library targets; target names
-  are unique.
-- Gate: `npm run ci` 3× green, 146 tests *(agent-reported)*.
+- `canonical/.github/scripts/publish-if-new.mjs`, version first, checked before any npm call and
+  again in the pure `decide()`; both are green skips, never failures:
+  - `0.0.0` and any `0.0.0-*` / `0.0.0+*` (`isPlaceholderVersion`);
+  - pending changesets: top-level `*.md` in `.changeset/` except `README.md`; ids that pre mode
+    lists in `pre.json` `changesets` count as consumed; an unreadable `pre.json` consumes nothing
+    (fails closed). Sub-folders such as `.changeset/pre/` are ignored.
+- 409 handling, trusted publishing, provenance and the dist-tag logic are unchanged.
+- `release.yml` header comment mentions the new skips.
+- Tests in `scripts/publish-if-new.test.mjs` (pure + end-to-end with the fake npm).
 
 ## Next
-1. Coordinator: re-run the gate, push `main`.
-2. Each new target's synced commit sits on its `v2/<name>` branch; push those with the branch.
-3. Per repo settings (maintainer only): repo variable `RELEASE_ENABLED=true` and an npm trusted
-   publisher (org `vishwajit-vm`, repo `strutvane-<name>`, workflow `release.yml`).
+1. Coordinator: re-run the gate 3x, review, merge the PR.
+2. Then `npm run sync` into the package repos (each repo's own PR). Note: on `main` today the
+   archived repos (cli, contracts, core, devkit) and logs hold pending changesets, so after sync
+   their release job would skip until `changeset version` runs there.
 
 ## How to verify
 ```bash
 npm ci
 npm run ci
-node scripts/sync.mjs --check --repo social-login --repo search --repo import-export --repo redis --repo health --repo charts
 ```
