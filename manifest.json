@@ -109,6 +109,21 @@
       "name": "observability",
       "profile": "library",
       "note": "@strutvane/observability: OpenTelemetry traces and metrics over OTLP/HTTP JSON, and a Prometheus endpoint closed by default (RFC-0015)."
+    },
+    {
+      "name": "activity-log",
+      "profile": "library",
+      "note": "@strutvane/activity-log: per-record change history and an activity feed, tenant-scoped, redacted at record time (RFC-0017)."
+    },
+    {
+      "name": "settings",
+      "profile": "library",
+      "note": "@strutvane/settings: typed, database-backed app, tenant and user settings with encrypted secrets (RFC-0018)."
+    },
+    {
+      "name": "agent-tools",
+      "profile": "library",
+      "note": "@strutvane/agent-tools: AGENTS.md for the app and a read-only local MCP server for coding agents."
     }
   ],
   "files": [
