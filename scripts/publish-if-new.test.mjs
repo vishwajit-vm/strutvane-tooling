@@ -12,10 +12,14 @@ import {
   decide,
   declaresWorkspaces,
   distTagFor,
+  isPlaceholderVersion,
   isPublishConflict,
+  pendingChangesets,
+  readPendingChangesets,
   releaseTarget,
   resolveConflict,
   stagedVersions,
+  unversionedReason,
 } from '../canonical/.github/scripts/publish-if-new.mjs'
 
 const SCRIPT = resolve(
@@ -155,6 +159,132 @@ describe('decide', () => {
       () => decide({ version: '1.2.0', published: ['1.3.0'], latest: '1.3.0' }),
       /higher latest/,
     )
+  })
+})
+
+describe('version first: placeholders and pending changesets are skipped, never staged', () => {
+  const fresh = { published: ['0.0.0-reserved.0'], latest: '0.0.0-reserved.0' }
+  test('0.0.0 is a skip (not a failure) that says to run changeset version', () => {
+    const d = decide({ version: '0.0.0', ...fresh })
+    assert.equal(d.action, 'skip')
+    assert.match(
+      d.action === 'skip' ? d.reason : '',
+      /0\.0\.0 is a placeholder.*npx changeset version/,
+    )
+  })
+  test('0.0.0-reserved.1 and other 0.0.0 pre-releases are skips too', () => {
+    for (const version of ['0.0.0-reserved.1', '0.0.0-next.0', '0.0.0-0', '0.0.0+build.1']) {
+      const d = decide({ version, published: [], latest: undefined })
+      assert.equal(d.action, 'skip', version)
+      assert.match(d.action === 'skip' ? d.reason : '', /is a placeholder/, version)
+    }
+  })
+  test('a placeholder is skipped even when it is above latest or already published', () => {
+    assert.equal(decide({ version: '0.0.0', published: [], latest: undefined }).action, 'skip')
+    assert.equal(decide({ version: '0.0.0', published: ['0.0.0'], latest: '0.0.0' }).action, 'skip')
+  })
+  test('pending changesets are a skip that names them', () => {
+    const d = decide({
+      version: '0.1.0',
+      published: [],
+      latest: undefined,
+      pendingChangesets: ['brave-cats.md', 'first-release.md'],
+    })
+    assert.deepEqual(d, {
+      action: 'skip',
+      reason:
+        '2 pending changesets in .changeset/ (brave-cats.md, first-release.md): the version on ' +
+        'main is not final; run `npx changeset version` first',
+    })
+    const one = decide({
+      version: '0.1.0',
+      published: [],
+      latest: undefined,
+      pendingChangesets: ['a.md'],
+    })
+    assert.match(one.action === 'skip' ? one.reason : '', /^1 pending changeset in/)
+  })
+  test('pending changesets win over "would move latest backwards" (a skip, not a throw)', () => {
+    assert.equal(
+      decide({ version: '0.1.0', published: [], latest: '0.2.0', pendingChangesets: ['a.md'] })
+        .action,
+      'skip',
+    )
+  })
+  test('0.1.0 with no pending changesets stages as before', () => {
+    assert.deepEqual(decide({ version: '0.1.0', ...fresh }), { action: 'stage', tag: 'latest' })
+    assert.deepEqual(decide({ version: '0.1.0', ...fresh, pendingChangesets: [] }), {
+      action: 'stage',
+      tag: 'latest',
+    })
+  })
+  test('isPlaceholderVersion: only 0.0.0 itself, with or without suffixes', () => {
+    for (const v of ['0.0.0', '0.0.0-reserved.1', '0.0.0+x'])
+      assert.equal(isPlaceholderVersion(v), true, v)
+    for (const v of ['0.0.1', '0.1.0', '1.0.0', '0.0.1-next.0', '00.0.0', 'garbage']) {
+      assert.equal(isPlaceholderVersion(v), false, v)
+    }
+  })
+  test('unversionedReason: nothing blocks a real version with no pending changesets', () => {
+    assert.equal(unversionedReason({ version: '0.1.0' }), undefined)
+    assert.equal(unversionedReason({ version: '0.1.0', pendingChangesets: [] }), undefined)
+  })
+})
+
+describe('pendingChangesets', () => {
+  test('README.md only (plus config.json) is not pending', () => {
+    assert.deepEqual(pendingChangesets(['README.md', 'config.json']), [])
+    assert.deepEqual(pendingChangesets(['readme.md', 'config.json', 'pre.json']), [])
+  })
+  test('every other *.md file is pending, sorted', () => {
+    assert.deepEqual(pendingChangesets(['z-last.md', 'README.md', 'config.json', 'a-first.MD']), [
+      'a-first.MD',
+      'z-last.md',
+    ])
+  })
+  test('pre mode: ids listed in pre.json "changesets" are consumed, others still pending', () => {
+    const pre = { mode: 'pre', tag: 'next', initialVersions: {}, changesets: ['old-one'] }
+    assert.deepEqual(pendingChangesets(['README.md', 'old-one.md', 'new-one.md'], pre), [
+      'new-one.md',
+    ])
+  })
+  test('a pre.json without a usable "changesets" list consumes nothing (fails closed)', () => {
+    for (const pre of [undefined, null, 'text', [], { mode: 'pre' }, { changesets: 'old-one' }]) {
+      assert.deepEqual(pendingChangesets(['old-one.md'], pre), ['old-one.md'])
+    }
+    assert.deepEqual(pendingChangesets(['old-one.md'], { changesets: [1, 'x'] }), ['old-one.md'])
+  })
+})
+
+describe('readPendingChangesets', () => {
+  test('no .changeset folder means nothing pending', () => {
+    assert.deepEqual(readPendingChangesets(makeTree({})), [])
+  })
+  test('the README-only folder is not pending', () => {
+    const root = makeTree({
+      '.changeset/README.md': '# Changesets\n',
+      '.changeset/config.json': {},
+    })
+    assert.deepEqual(readPendingChangesets(root), [])
+  })
+  test('top-level changeset files are pending; sub-folders are ignored', () => {
+    const root = makeTree({
+      '.changeset/README.md': '# Changesets\n',
+      '.changeset/config.json': {},
+      '.changeset/brave-cats.md': '---\n"x": patch\n---\n\nFix.\n',
+      '.changeset/pre/archived.md': 'old',
+    })
+    assert.deepEqual(readPendingChangesets(root), ['brave-cats.md'])
+  })
+  test('reads pre.json; an unparseable one consumes nothing', () => {
+    const files = { '.changeset/old-one.md': 'x', '.changeset/new-one.md': 'y' }
+    const pre = makeTree({
+      ...files,
+      '.changeset/pre.json': { mode: 'pre', changesets: ['old-one'] },
+    })
+    assert.deepEqual(readPendingChangesets(pre), ['new-one.md'])
+    const broken = makeTree({ ...files, '.changeset/pre.json': '{ not json' })
+    assert.deepEqual(readPendingChangesets(broken), ['new-one.md', 'old-one.md'])
   })
 })
 
@@ -383,6 +513,52 @@ process.exit(2)
     const r = run(repo(), { FAKE_NPM_STAGE: 'fail' })
     assert.equal(r.status, 3)
     assert.match(r.out, /failed: .*exited with code 3/)
+  })
+
+  test('0.0.0 is a green skip with no npm call at all (a merged feature PR on a new add-on)', () => {
+    const r = run(makeTree({ 'package.json': { name: '@strutvane/new-addon', version: '0.0.0' } }))
+    assert.equal(r.status, 0, r.err)
+    assert.match(
+      r.out,
+      /skip: @strutvane\/new-addon@0\.0\.0: 0\.0\.0 is a placeholder.*npx changeset version/,
+    )
+    assert.deepEqual(r.calls, [])
+  })
+
+  test('0.0.0-reserved.1 is a green skip with no npm call', () => {
+    const r = run(
+      makeTree({ 'package.json': { name: '@strutvane/new-addon', version: '0.0.0-reserved.1' } }),
+    )
+    assert.equal(r.status, 0, r.err)
+    assert.match(r.out, /skip: .*is a placeholder/)
+    assert.deepEqual(r.calls, [])
+  })
+
+  test('pending changesets are a green skip with no npm call', () => {
+    const r = run(
+      makeTree({
+        'package.json': { name: '@strutvane/framework', version: '0.2.0' },
+        '.changeset/README.md': '# Changesets\n',
+        '.changeset/config.json': {},
+        '.changeset/brave-cats.md': '---\n"@strutvane/framework": patch\n---\n\nFix.\n',
+      }),
+    )
+    assert.equal(r.status, 0, r.err)
+    assert.match(r.out, /skip: .*1 pending changeset in \.changeset\/ \(brave-cats\.md\)/)
+    assert.deepEqual(r.calls, [])
+  })
+
+  test('a README-only .changeset folder still stages a new version', () => {
+    const r = run(
+      makeTree({
+        'package.json': { name: '@strutvane/framework', version: '0.1.0' },
+        '.changeset/README.md': '# Changesets\n',
+        '.changeset/config.json': {},
+      }),
+    )
+    assert.equal(r.status, 0, r.err)
+    assert.deepEqual(stages(r.calls), ['stage publish --access public --provenance --tag latest'])
+    assert.match(r.out, /staged: @strutvane\/framework@0\.1\.0/)
   })
 
   test('a private root has nothing to publish and calls npm not at all', () => {
