@@ -1,7 +1,8 @@
 // Tests for the real manifest.json and canonical/ tree, and for this repo's own synced copies
 // (node --test). The sync engine itself is tested with fixtures in sync.test.mjs.
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -124,6 +125,54 @@ describe('manifest.json', () => {
       'charts',
     ]) {
       assert.equal(profileOf(name), 'library', name)
+    }
+  })
+
+  test('every design package is a library target (design-strata was once missing and hand-copied)', () => {
+    const profileOf = (name) => manifest.targets.find((t) => t.name === name)?.profile
+    for (const name of ['design-crisp', 'design-vivid', 'design-strata']) {
+      assert.equal(profileOf(name), 'library', name)
+    }
+  })
+
+  test('design-strata gets exactly the files design-crisp gets, and --check sees its drift', () => {
+    const root = mkdtempSync(join(tmpdir(), 'sv-manifest-'))
+    try {
+      for (const repo of ['design-crisp', 'design-strata']) {
+        mkdirSync(join(root, repo))
+        writeFileSync(join(root, repo, 'package.json'), '{}\n')
+      }
+      const plan = (repo) =>
+        planSync({ canonicalDir: CANONICAL, rootDir: root, manifest, repos: [repo] })
+      const files = (repo) =>
+        plan(repo)
+          .filter((a) => a.status === 'create')
+          .map((a) => [a.path, a.content])
+      const crisp = files('design-crisp')
+      assert.ok(crisp.length > 0)
+      assert.deepEqual(files('design-strata'), crisp)
+
+      // A fresh repo drifts on every file (all 'create'); a synced one has none; a stale copy
+      // of a synced file is drift again.
+      assert.ok(plan('design-strata').some((a) => DRIFT.includes(a.status)))
+      const ci = '.github/workflows/ci.yml'
+      for (const [path, content] of crisp) {
+        mkdirSync(dirname(join(root, 'design-strata', path)), { recursive: true })
+        writeFileSync(join(root, 'design-strata', path), content)
+      }
+      assert.deepEqual(
+        plan('design-strata').filter((a) => DRIFT.includes(a.status)),
+        [],
+      )
+      writeFileSync(join(root, 'design-strata', ci), 'name: stale\n')
+      assert.deepEqual(
+        plan('design-strata')
+          .filter((a) => DRIFT.includes(a.status))
+          .map((a) => [a.path, a.status]),
+        [[ci, 'update']],
+      )
+    } finally {
+      rmSync(root, { recursive: true, force: true })
     }
   })
 

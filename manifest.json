@@ -51,6 +51,11 @@
       "note": "The alternative design (hub docs/18 §5.1; consistency 129)."
     },
     {
+      "name": "design-strata",
+      "profile": "library",
+      "note": "@strutvane/design-strata: the Strata design (bold ink outlines, paper layers, light and dark) for the @strutvane/ui Design contract."
+    },
+    {
       "name": "npx",
       "profile": "library",
       "note": "The npx strutvane guard, published as the unscoped package strutvane (hub docs/18; NEXT.md there)."
