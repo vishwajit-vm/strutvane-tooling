@@ -154,6 +154,11 @@
       "name": "agent-tools",
       "profile": "library",
       "note": "@strutvane/agent-tools: AGENTS.md for the app and a read-only local MCP server for coding agents."
+    },
+    {
+      "name": "oauth-server",
+      "profile": "library",
+      "note": "@strutvane/oauth-server: an OAuth 2.1 / OpenID Connect authorization server (Passport equivalent); RFC on hub branch rfc/oauth-server."
     }
   ],
   "files": [
