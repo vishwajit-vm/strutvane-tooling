@@ -56,6 +56,31 @@
       "note": "@strutvane/design-strata: the Strata design (bold ink outlines, paper layers, light and dark) for the @strutvane/ui Design contract."
     },
     {
+      "name": "comments",
+      "profile": "library",
+      "note": "@strutvane/comments: threaded comments, @mentions and reactions on any record, tenant-scoped, plain text only (RFC-0021)."
+    },
+    {
+      "name": "tags",
+      "profile": "library",
+      "note": "@strutvane/tags: tenant-scoped, typed tags on any model with any/all query helpers (RFC-0022)."
+    },
+    {
+      "name": "privacy",
+      "profile": "library",
+      "note": "@strutvane/privacy: personal-data export and erasure, consent records and retention, deny by default (RFC-0023)."
+    },
+    {
+      "name": "api-explorer",
+      "profile": "library",
+      "note": "@strutvane/api-explorer: an interactive API explorer behind a deny-by-default gate (RFC-0024)."
+    },
+    {
+      "name": "backup",
+      "profile": "library",
+      "note": "@strutvane/backup: encrypted database and storage backups with retention, verification and restore drills (RFC not in the hub yet)."
+    },
+    {
       "name": "npx",
       "profile": "library",
       "note": "The npx strutvane guard, published as the unscoped package strutvane (hub docs/18; NEXT.md there)."
