@@ -133,6 +133,9 @@ describe('CI workflows (canonical, app template and this repo)', () => {
       const { matrix } = byPath(rel).doc.jobs.verify.strategy
       assert.deepEqual(matrix.os, ['ubuntu-latest', 'windows-latest', 'macos-latest'])
       assert.deepEqual(matrix.node, [24, 26])
+      // macOS runs on Node 24 only (free-plan macOS concurrency). `verify (macos-latest, node 24)`
+      // must stay in the matrix, because main requires it.
+      assert.deepEqual(matrix.exclude, [{ os: 'macos-latest', node: 26 }])
     })
 
     test(`${rel}: setup-node with the npm cache, pinned npm, check-deps, npm ci, audit, npm run ci`, () => {
