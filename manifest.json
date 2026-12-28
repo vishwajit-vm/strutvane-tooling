@@ -159,6 +159,56 @@
       "name": "oauth-server",
       "profile": "library",
       "note": "@strutvane/oauth-server: an OAuth 2.1 / OpenID Connect authorization server (Passport equivalent); RFC on hub branch rfc/oauth-server."
+    },
+    {
+      "name": "pdf",
+      "profile": "library",
+      "note": "@strutvane/pdf: PDFs from React templates, pure-JS rendering with remote fetching blocked and size and page limits (RFC-0032)."
+    },
+    {
+      "name": "media-library",
+      "profile": "library",
+      "note": "@strutvane/media-library: media attached to any record, with collections, conversions on the queue and policy-checked serving (RFC-0033)."
+    },
+    {
+      "name": "feature-flags",
+      "profile": "library",
+      "note": "@strutvane/feature-flags: typed feature flags with scoped overrides and deterministic rollouts (Laravel Pennant equivalent; RFC-0034)."
+    },
+    {
+      "name": "webhooks",
+      "profile": "library",
+      "note": "@strutvane/webhooks: signed outgoing webhooks through the queue, SSRF-guarded, plus verification of incoming ones (RFC-0035)."
+    },
+    {
+      "name": "mail-templates",
+      "profile": "library",
+      "note": "@strutvane/mail-templates: editable per-tenant transactional mail templates with versions and an allowlist sanitiser (RFC-0036)."
+    },
+    {
+      "name": "resource-views",
+      "profile": "library",
+      "note": "@strutvane/resource-views: kanban boards and calendars over any resource, served through its own CRUD API (RFC-0037)."
+    },
+    {
+      "name": "notification-channels",
+      "profile": "library",
+      "note": "@strutvane/notification-channels: Slack, Teams, SMS and web push channels with a per-user preference centre (RFC-0038)."
+    },
+    {
+      "name": "translations",
+      "profile": "library",
+      "note": "@strutvane/translations: database-backed UI strings and translatable model content over the code catalogs (RFC-0039)."
+    },
+    {
+      "name": "form-builder",
+      "profile": "library",
+      "note": "@strutvane/form-builder: admin-designed, versioned forms with server-side validation and per-tenant submissions (RFC-0040)."
+    },
+    {
+      "name": "workflows",
+      "profile": "library",
+      "note": "@strutvane/workflows: state machines, durable workflows on the queue and approvals with deadlines (RFC-0041)."
     }
   ],
   "files": [
