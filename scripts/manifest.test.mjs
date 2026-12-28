@@ -123,6 +123,17 @@ describe('manifest.json', () => {
       'redis',
       'health',
       'charts',
+      // The ten add-ons of 28–29 Dec were first built with hand-copied canonical files.
+      'pdf',
+      'media-library',
+      'feature-flags',
+      'webhooks',
+      'mail-templates',
+      'resource-views',
+      'notification-channels',
+      'translations',
+      'form-builder',
+      'workflows',
     ]) {
       assert.equal(profileOf(name), 'library', name)
     }
