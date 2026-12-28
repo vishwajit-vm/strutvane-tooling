@@ -50,6 +50,13 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         node: [24, 26]
+        # macOS runs on Node 24 only (the minimum we support): GitHub's free plan runs at most
+        # five macOS jobs at a time across the org, and macOS × Node 26 doubled that queue.
+        # Node 26 is still tested on Linux and Windows; `verify (macos-latest, node 24)` stays a
+        # required check (the lead, 2026-12-28).
+        exclude:
+          - os: macos-latest
+            node: 26
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
