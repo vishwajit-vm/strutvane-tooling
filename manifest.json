@@ -310,6 +310,11 @@
       "profiles": ["library", "app-template"]
     },
     {
+      "path": ".github/scripts/check-gates.mjs",
+      "when": "hasPackageJson",
+      "profiles": ["library", "app-template"]
+    },
+    {
       "path": ".github/scripts/check-package.mjs",
       "when": "hasPackageJson",
       "profiles": ["library"]

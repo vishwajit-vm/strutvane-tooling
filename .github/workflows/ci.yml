@@ -2,8 +2,10 @@
 # canonical/.github/workflows/ci.yml).
 #
 # Runs this repo's gate (`npm run ci` = Biome + the node --test suites for sync, the release
-# scripts, the workflows and the manifest) on every push to main and every pull request, on Linux,
-# Windows and macOS, on Node 24 and 26 (both LTS). npm only (hub docs/18 §7).
+# scripts, the workflows and the manifest) on every push to main, every pull request and nightly, on
+# Linux and Windows × Node 24 and 26 (both LTS), and on macOS × Node 24 except on pull requests (the
+# same split as canonical/.github/workflows/ci.yml; see its verify-macos job). `ci passed` is the
+# one check the ruleset needs. npm only (hub docs/18 §7).
 # Actions are pinned to full commit SHAs (tag in the trailing comment; SHAs checked 2026-11-15) to
 # prevent supply-chain attacks through moved tags; Dependabot keeps them up to date.
 name: CI
@@ -12,6 +14,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "23 0 * * *"
   workflow_dispatch:
 
 permissions:
@@ -33,25 +37,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         node: [24, 26]
-        # macOS runs on Node 24 only (the minimum we support): GitHub's free plan runs at most
-        # five macOS jobs at a time across the org, and macOS × Node 26 doubled that queue.
-        # Node 26 is still tested on Linux and Windows; `verify (macos-latest, node 24)` stays a
-        # required check (the lead, 2026-12-28).
-        exclude:
-          - os: macos-latest
-            node: 26
-    steps:
+    env:
+      NODE: ${{ matrix.node }}
+    steps: &verify-steps
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up Node ${{ matrix.node }} (npm cache keyed on package-lock.json)
+      - name: Set up Node ${{ env.NODE }} (npm cache keyed on package-lock.json)
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ matrix.node }}
+          node-version: ${{ env.NODE }}
           cache: npm
 
       # The .npmrc guards need npm >= 11.19, and an older npm ignores them silently.
@@ -69,3 +68,31 @@ jobs:
 
       - name: Quality gate (lint, tests)
         run: npm run ci
+
+  # Same condition as the canonical CI (this repo has no releases, so pushes to main run macOS).
+  verify-macos:
+    name: verify (macos-latest, node 24)
+    if: github.workflow == 'Release' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.RELEASE_ENABLED != 'true')
+    runs-on: macos-latest
+    timeout-minutes: 20
+    env:
+      NODE: 24
+    steps: *verify-steps
+
+  passed:
+    name: ci passed
+    if: always()
+    needs: [verify, verify-macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out (for the gate script)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Every gate passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          SKIPPABLE: ${{ (github.workflow == 'Release' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.RELEASE_ENABLED != 'true')) && '' || 'verify-macos' }}
+        run: node canonical/.github/scripts/check-gates.mjs
