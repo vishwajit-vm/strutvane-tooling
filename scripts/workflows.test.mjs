@@ -11,6 +11,13 @@ import { parse } from 'yaml'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const APP_CI = 'canonical/app-template/.github/workflows/ci.yml'
+/** A GitHub Actions expression, `${{ inner }}`, as it appears in a parsed workflow. */
+const ghExpr = (inner) => `\${{ ${inner} }}`
+/** When the macOS job runs; `passed` derives SKIPPABLE from the same expression. */
+const MACOS_RUNS =
+  "github.workflow == 'Release' || github.event_name == 'schedule' || " +
+  "github.event_name == 'workflow_dispatch' || " +
+  "(github.event_name == 'push' && vars.RELEASE_ENABLED != 'true')"
 const DIRS = [
   'canonical/.github/workflows',
   'canonical/app-template/.github/workflows',
@@ -80,6 +87,8 @@ describe('every workflow', () => {
 
   test('top-level permissions are read-only; write scopes appear only on jobs that need them', () => {
     const allowedWrites = new Set(['id-token', 'security-events'])
+    // issues: write is allowed on exactly one job, the nightly report (opens the failure issue).
+    const issuesWriters = new Set(['nightly-report'])
     for (const { rel, doc } of workflows) {
       assert.ok(
         doc.permissions === 'read-all' || doc.permissions?.contents === 'read',
@@ -93,7 +102,9 @@ describe('every workflow', () => {
       for (const [name, job] of Object.entries(doc.jobs)) {
         for (const [scope, level] of Object.entries(job.permissions ?? {})) {
           if (level === 'write') {
-            assert.ok(allowedWrites.has(scope), `${rel} job ${name}: ${scope}: write`)
+            const allowed =
+              allowedWrites.has(scope) || (scope === 'issues' && issuesWriters.has(name))
+            assert.ok(allowed, `${rel} job ${name}: ${scope}: write`)
           }
         }
       }
@@ -129,13 +140,57 @@ describe('every workflow', () => {
 
 describe('CI workflows (canonical, app template and this repo)', () => {
   for (const rel of ['canonical/.github/workflows/ci.yml', APP_CI, '.github/workflows/ci.yml']) {
-    test(`${rel}: Linux, Windows and macOS × Node 24 and 26`, () => {
-      const { matrix } = byPath(rel).doc.jobs.verify.strategy
-      assert.deepEqual(matrix.os, ['ubuntu-latest', 'windows-latest', 'macos-latest'])
+    test(`${rel}: Linux and Windows × Node 24 and 26; macOS × Node 24 in its own job, same steps`, () => {
+      const { jobs } = byPath(rel).doc
+      const { matrix } = jobs.verify.strategy
+      assert.deepEqual(matrix.os, ['ubuntu-latest', 'windows-latest'])
       assert.deepEqual(matrix.node, [24, 26])
-      // macOS runs on Node 24 only (free-plan macOS concurrency). `verify (macos-latest, node 24)`
-      // must stay in the matrix, because main requires it.
-      assert.deepEqual(matrix.exclude, [{ os: 'macos-latest', node: 26 }])
+      assert.equal(matrix.exclude, undefined)
+      assert.equal(jobs.verify.env?.NODE, ghExpr('matrix.node'), 'steps read the version from env')
+      const mac = jobs['verify-macos']
+      assert.ok(mac, 'a verify-macos job')
+      // The check name main has required since 2026-11-30; a job skipped by its `if` reports
+      // success under that name, so renaming it would leave PRs waiting for a check that never comes.
+      assert.equal(mac.name, 'verify (macos-latest, node 24)')
+      assert.equal(mac['runs-on'], 'macos-latest')
+      assert.equal(mac.env?.NODE, 24, 'Node 24 only on macOS (the lead, 2026-12-28)')
+      assert.equal(mac['timeout-minutes'], jobs.verify['timeout-minutes'])
+      assert.equal(mac.strategy, undefined, 'no matrix: a static, predictable check name')
+      // The YAML anchor makes the steps identical; prove it on the parsed document.
+      assert.deepEqual(mac.steps, jobs.verify.steps)
+      assert.match(byPath(rel).text, /steps: &verify-steps\n/)
+      assert.match(byPath(rel).text, /steps: \*verify-steps\n/)
+      const setup = jobs.verify.steps.find((s) => String(s.uses).startsWith('actions/setup-node@'))
+      assert.equal(setup?.with?.['node-version'], ghExpr('env.NODE'))
+      assert.doesNotMatch(JSON.stringify(jobs.verify.steps), /matrix\./, 'steps never read matrix')
+    })
+
+    test(`${rel}: macOS runs on release, nightly, manual and (release-less) main runs; never on PRs`, () => {
+      const { doc } = byPath(rel)
+      assert.equal(doc.jobs['verify-macos'].if, MACOS_RUNS)
+      assert.ok(Object.hasOwn(doc.on, 'schedule'), 'a nightly run')
+      assert.deepEqual(doc.on.schedule, [{ cron: '23 0 * * *' }])
+      assert.ok(Object.hasOwn(doc.on, 'workflow_dispatch'), 'manual runs (macOS on a PR branch)')
+      assert.doesNotMatch(MACOS_RUNS, /pull_request/)
+    })
+
+    test(`${rel}: \`ci passed\` needs every other gate, always reports, and lets only macOS skip`, () => {
+      const { doc } = byPath(rel)
+      const passed = doc.jobs.passed
+      assert.equal(passed.name, 'ci passed', 'the one check the ruleset requires')
+      assert.equal(
+        passed.if,
+        'always()',
+        'reports even when a gate fails (skipped would be success)',
+      )
+      const gates = Object.keys(doc.jobs).filter((j) => !['passed', 'nightly-report'].includes(j))
+      assert.deepEqual([...passed.needs].sort(), gates.sort())
+      const step = passed.steps.find((s) => /check-gates\.mjs$/.test(s.run ?? ''))
+      assert.ok(step, 'runs check-gates.mjs')
+      assert.equal(step.env.NEEDS, ghExpr('toJSON(needs)'))
+      // SKIPPABLE is empty exactly when verify-macos runs: the same condition, inverted.
+      assert.equal(step.env.SKIPPABLE, `\${{ (${MACOS_RUNS}) && '' || 'verify-macos' }}`)
+      assert.equal(passed['continue-on-error'], undefined)
     })
 
     test(`${rel}: setup-node with the npm cache, pinned npm, check-deps, npm ci, audit, npm run ci`, () => {
@@ -239,6 +294,35 @@ describe('canonical CI: the production-readiness gates (hub docs/19)', () => {
     )
   })
 
+  test('nightly-report: only on the schedule, only after a red `ci passed`, issues: write only', () => {
+    const job = doc.jobs['nightly-report']
+    assert.deepEqual(job.needs, ['passed'])
+    assert.equal(
+      job.if,
+      ghExpr("!cancelled() && github.event_name == 'schedule' && needs.passed.result == 'failure'"),
+    )
+    assert.deepEqual(job.permissions, { contents: 'read', issues: 'write' })
+    const script = job.steps.map((s) => s.run ?? '').join('\n')
+    // One open issue per repo: comment on it when it exists, create it otherwise.
+    assert.match(script, /gh issue list --state open --search/)
+    assert.match(script, /gh issue comment/)
+    assert.match(script, /gh issue create/)
+    // Only trusted, non-attacker-controlled values are interpolated into the script.
+    for (const expr of script.match(/\$\{\{[^}]*\}\}/g) ?? []) {
+      assert.match(expr, /^\$\{\{ github\.run_id \}\}$/, expr)
+    }
+  })
+
+  test('the gate script is synced to library and app-template repos', () => {
+    const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8'))
+    const entry = manifest.files.find((f) => f.path === '.github/scripts/check-gates.mjs')
+    assert.deepEqual(entry, {
+      path: '.github/scripts/check-gates.mjs',
+      when: 'hasPackageJson',
+      profiles: ['library', 'app-template'],
+    })
+  })
+
   test('no gate is allowed to fail softly', () => {
     for (const [name, job] of Object.entries(doc.jobs)) {
       assert.equal(job['continue-on-error'], undefined, name)
@@ -251,9 +335,19 @@ describe('app-template CI: the library gates minus what only a published package
   const library = byPath('canonical/.github/workflows/ci.yml')
   const app = byPath(APP_CI)
 
-  test('verify and security are the library jobs, unchanged', () => {
+  test('verify, verify-macos, security and nightly-report are the library jobs, unchanged', () => {
     assert.deepEqual(app.doc.jobs.verify, library.doc.jobs.verify)
+    assert.deepEqual(app.doc.jobs['verify-macos'], library.doc.jobs['verify-macos'])
     assert.deepEqual(app.doc.jobs.security, library.doc.jobs.security)
+    assert.deepEqual(app.doc.jobs['nightly-report'], library.doc.jobs['nightly-report'])
+    // `ci passed` is the library job minus the gates an app template doesn't have.
+    const { needs: appNeeds, ...appPassed } = app.doc.jobs.passed
+    const { needs: libraryNeeds, ...libraryPassed } = library.doc.jobs.passed
+    assert.deepEqual(appPassed, libraryPassed)
+    assert.deepEqual(
+      appNeeds,
+      libraryNeeds.filter((j) => !['package-check', 'integration'].includes(j)),
+    )
     assert.ok(
       app.doc.jobs.verify.steps.some((s) => s.run === 'node .github/scripts/check-code-rules.mjs'),
     )
@@ -271,7 +365,14 @@ describe('app-template CI: the library gates minus what only a published package
   })
 
   test('no package-check, release hook or publishing tool; same triggers, env and concurrency', () => {
-    assert.deepEqual(Object.keys(app.doc.jobs).sort(), ['repeat', 'security', 'verify'])
+    assert.deepEqual(Object.keys(app.doc.jobs).sort(), [
+      'nightly-report',
+      'passed',
+      'repeat',
+      'security',
+      'verify',
+      'verify-macos',
+    ])
     assert.ok(!Object.hasOwn(app.doc.on, 'workflow_call'), 'nothing calls it')
     // The header comment names what was left out; only the YAML itself must not use it.
     const yaml = app.text
@@ -295,6 +396,11 @@ describe('canonical release workflow', () => {
     assert.match(job.if, /github\.repository_owner == 'vishwajit-vm'/)
     assert.match(job.if, /vars\.RELEASE_ENABLED == 'true'/)
     assert.equal(doc.jobs.ci.if, job.if, 'the CI call has the same condition')
+  })
+
+  test('is named "Release": ci.yml requires macOS when github.workflow is "Release"', () => {
+    assert.equal(doc.name, 'Release')
+    assert.match(MACOS_RUNS, /^github\.workflow == 'Release' \|\| /)
   })
 
   test('stages nothing unless every CI gate is green: it calls ci.yml and needs it', () => {
