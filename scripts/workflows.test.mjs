@@ -87,8 +87,10 @@ describe('every workflow', () => {
 
   test('top-level permissions are read-only; write scopes appear only on jobs that need them', () => {
     const allowedWrites = new Set(['id-token', 'security-events'])
-    // issues: write is allowed on exactly one job, the nightly report (opens the failure issue).
-    const issuesWriters = new Set(['nightly-report'])
+    // issues: write is allowed on the nightly report (opens the failure issue) and on release.yml's
+    // `ci` job, which calls ci.yml: a caller must grant every scope its called jobs declare, even
+    // skipped ones, or the run fails at startup (31 Dec, auth release run 52989006385).
+    const issuesWriters = new Set(['nightly-report', 'ci'])
     for (const { rel, doc } of workflows) {
       assert.ok(
         doc.permissions === 'read-all' || doc.permissions?.contents === 'read',
@@ -294,6 +296,24 @@ describe('canonical CI: the production-readiness gates (hub docs/19)', () => {
     )
   })
 
+  test("release.yml grants its ci call every scope ci.yml's jobs declare (else startup_failure)", () => {
+    const release = workflows.find((w) => w.rel.endsWith('canonical/.github/workflows/release.yml'))
+    const ci = workflows.find((w) => w.rel.endsWith('canonical/.github/workflows/ci.yml'))
+    assert.ok(release && ci, 'canonical release.yml and ci.yml are loaded')
+    const granted = release.doc.jobs.ci.permissions ?? {}
+    for (const [name, job] of Object.entries(ci.doc.jobs)) {
+      for (const [scope, level] of Object.entries(job.permissions ?? {})) {
+        if (level === 'write') {
+          assert.equal(
+            granted[scope],
+            'write',
+            `ci.yml job ${name} declares ${scope}: write; release.yml's ci job must grant it`,
+          )
+        }
+      }
+    }
+  })
+
   test('nightly-report: only on the schedule, only after a red `ci passed`, issues: write only', () => {
     const job = doc.jobs['nightly-report']
     assert.deepEqual(job.needs, ['passed'])
@@ -405,7 +425,8 @@ describe('canonical release workflow', () => {
 
   test('stages nothing unless every CI gate is green: it calls ci.yml and needs it', () => {
     assert.equal(doc.jobs.ci.uses, './.github/workflows/ci.yml')
-    assert.deepEqual(doc.jobs.ci.permissions, { contents: 'read' })
+    // issues: write only because ci.yml's nightly-report job declares it (skipped in releases).
+    assert.deepEqual(doc.jobs.ci.permissions, { contents: 'read', issues: 'write' })
     assert.ok([job.needs].flat().includes('ci'))
   })
 
