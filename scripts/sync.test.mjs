@@ -459,6 +459,7 @@ describe('sync.mjs CLI on the real manifest', () => {
       '.github/dependabot.yml',
       '.github/scripts/check-deps.mjs',
       '.github/scripts/check-code-rules.mjs',
+      '.github/scripts/check-changeset.mjs',
     ]) {
       assert.equal(readFileSync(app(path), 'utf8'), readFileSync(lib(path), 'utf8'), path)
     }
