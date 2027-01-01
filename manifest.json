@@ -24,8 +24,9 @@
       "note": "Becomes strutvane-log-viewer (ADR-0022): the pipeline moves into the framework, the viewer stays here. Rename this target (name and dir) when the repo is renamed."
     },
     {
-      "name": "files",
-      "profile": "library"
+      "name": "storage",
+      "profile": "library",
+      "note": "@strutvane/storage (renamed from @strutvane/files on 1 Jan 2027; repo strutvane-storage). A local clone still in packages/files is skipped until it is moved to packages/storage."
     },
     {
       "name": "docs",

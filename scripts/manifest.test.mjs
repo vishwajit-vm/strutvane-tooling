@@ -116,7 +116,7 @@ describe('manifest.json', () => {
   test('the add-on packages are library targets, so they get CI and the release workflow', () => {
     const profileOf = (name) => manifest.targets.find((t) => t.name === name)?.profile
     for (const name of [
-      'files',
+      'storage',
       'social-login',
       'search',
       'import-export',
