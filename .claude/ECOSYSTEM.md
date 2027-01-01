@@ -38,7 +38,7 @@ Every generated line is owned, overridable code.
 | [strutvane-ui](https://github.com/vishwajit-vm/strutvane-ui) | `@strutvane/ui` | Filament/Nova: React admin, auto CRUD screens, sidebar. Behaviour only, no look of its own |
 | strutvane-design-crisp, strutvane-design-vivid *(new, not created yet)* | `@strutvane/design-crisp` (default), `@strutvane/design-vivid` | The look of the UI: tokens, fonts, shell, skins (blueprint §5.1) |
 | [strutvane-logs](https://github.com/vishwajit-vm/strutvane-logs) → **strutvane-log-viewer** *(rename pending)* | `@strutvane/logs` → `@strutvane/log-viewer` | The log viewer UI. Its logging pipeline moves into the framework (ADR-0022) |
-| strutvane-files and later add-ons | `@strutvane/<name>` | Horizon, Telescope, Cashier, Scout…: one repo per add-on (catalogue: hub `docs/research/2026-11-14-package-checklist.md`) |
+| strutvane-storage and later add-ons | `@strutvane/<name>` | Horizon, Telescope, Cashier, Scout…: one repo per add-on (catalogue: hub `docs/research/2026-11-14-package-checklist.md`) |
 | [strutvane-tooling](https://github.com/vishwajit-vm/strutvane-tooling) | — | Canonical configs, CI/release workflows, config sync with a drift check (this file comes from here) |
 
 **Being archived** (read-only, never deleted) once the framework consolidation is merged: `strutvane-contracts`, `strutvane-core`, `strutvane-cli`, `strutvane-devkit`. Their npm names get `npm deprecate` with a pointer to `@strutvane/framework/<part>` after the framework is published.
