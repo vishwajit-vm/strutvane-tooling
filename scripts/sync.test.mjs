@@ -424,6 +424,19 @@ describe('sync.mjs CLI on the real manifest', () => {
     writeFileSync(readiness, '# filled in\n')
     assert.equal(cli('--check').status, 0)
     assert.equal(readFileSync(readiness, 'utf8'), '# filled in\n')
+    // LICENSE and TRADEMARKS.md are create-once too: a repo's own copy is never compared or replaced.
+    const license = join(dir, 'packages/framework/LICENSE')
+    assert.match(readFileSync(license, 'utf8'), /Copyright \(c\) \d{4} Vishwajit Mall/)
+    assert.match(
+      readFileSync(join(dir, 'packages/framework/TRADEMARKS.md'), 'utf8'),
+      /trademarks of \*\*Vishwajit Mall\*\*/,
+    )
+    writeFileSync(license, 'MIT License\n\nCopyright (c) 2027 Vishwajit Mall\n')
+    assert.equal(cli('--check').status, 0)
+    assert.equal(
+      readFileSync(license, 'utf8'),
+      'MIT License\n\nCopyright (c) 2027 Vishwajit Mall\n',
+    )
     // Profiles: the site repo and the hub got the shared memory but no library configs.
     assert.ok(existsSync(join(dir, 'packages/docs/.claude/ECOSYSTEM.md')))
     assert.ok(!existsSync(join(dir, 'packages/docs/.npmrc')))

@@ -84,8 +84,8 @@ describe('manifest.json', () => {
     })
     assert.deepEqual(
       manifest.files.filter((f) => f.once).map((f) => f.path),
-      ['RELEASE-READINESS.md'],
-      'only the readiness file is create-once; every config must stay in sync',
+      ['LICENSE', 'TRADEMARKS.md', 'RELEASE-READINESS.md'],
+      'only the readiness file and the legal files (owned by each repo after creation) are create-once; every config must stay in sync',
     )
     const text = readFileSync(join(CANONICAL, 'RELEASE-READINESS.md'), 'utf8')
     const rows = text.split(/\r?\n/).filter((l) => /^\| R\d /.test(l))
@@ -235,6 +235,8 @@ describe('the app-template profile (an application template, never published)', 
       '.github/workflows/scorecard.yml',
       '.gitignore',
       '.npmrc',
+      'LICENSE',
+      'TRADEMARKS.md',
       'biome.base.json',
       'tsconfig.base.json',
     ])
