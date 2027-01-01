@@ -311,6 +311,11 @@
       "profiles": ["library", "app-template"]
     },
     {
+      "path": ".github/scripts/check-changeset.mjs",
+      "when": "hasPackageJson",
+      "profiles": ["library", "app-template"]
+    },
+    {
       "path": ".github/scripts/check-gates.mjs",
       "when": "hasPackageJson",
       "profiles": ["library", "app-template"]

@@ -239,6 +239,21 @@ describe('canonical CI: the production-readiness gates (hub docs/19)', () => {
     )
   })
 
+  test('R5: every change that ships adds a changeset, judged from the full history', () => {
+    const step = (doc.jobs.security?.steps ?? []).find(
+      (s) => s.run === 'node .github/scripts/check-changeset.mjs',
+    )
+    assert.ok(step, 'the security job runs check-changeset.mjs')
+    assert.match(String(step.env?.CHANGE_EVENT), /^\$\{\{ github\.event_name \}\}$/)
+    assert.match(
+      String(step.env?.CHANGE_BASE),
+      /^\$\{\{ github\.event_name == 'pull_request' && github\.event\.pull_request\.base\.sha \|\| github\.event\.before \}\}$/,
+    )
+    // The base reaches the script through env only, never interpolated into the shell line.
+    assert.doesNotMatch(step.run, /\$\{\{/)
+    assert.equal(stepUsing('security', 'actions/checkout@')?.with?.['fetch-depth'], 0)
+  })
+
   test('R1: the code rules run in the matrix job', () => {
     assert.ok(jobRuns('verify').includes('node .github/scripts/check-code-rules.mjs'))
   })
@@ -358,7 +373,19 @@ describe('app-template CI: the library gates minus what only a published package
   test('verify, verify-macos, security and nightly-report are the library jobs, unchanged', () => {
     assert.deepEqual(app.doc.jobs.verify, library.doc.jobs.verify)
     assert.deepEqual(app.doc.jobs['verify-macos'], library.doc.jobs['verify-macos'])
-    assert.deepEqual(app.doc.jobs.security, library.doc.jobs.security)
+    // security: the library job, except that the changeset check names the template's paths.
+    const CHANGESET = 'node .github/scripts/check-changeset.mjs'
+    const withLibraryChangeset = (job) => ({
+      ...job,
+      steps: job.steps.map((s) => (s.run?.startsWith(CHANGESET) ? { ...s, run: CHANGESET } : s)),
+    })
+    assert.deepEqual(withLibraryChangeset(app.doc.jobs.security), library.doc.jobs.security)
+    assert.ok(
+      app.doc.jobs.security.steps.some(
+        (s) => s.run === `${CHANGESET} --paths template/,skeleton.json,src/`,
+      ),
+      'the app template checks template/, skeleton.json and src/',
+    )
     assert.deepEqual(app.doc.jobs['nightly-report'], library.doc.jobs['nightly-report'])
     // `ci passed` is the library job minus the gates an app template doesn't have.
     const { needs: appNeeds, ...appPassed } = app.doc.jobs.passed

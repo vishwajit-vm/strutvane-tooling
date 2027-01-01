@@ -96,9 +96,10 @@ describe('manifest.json', () => {
     assert.match(text, /\| Gate \| .* \| Status \| Evidence \| Date \|/)
   })
 
-  test('the R1 code rules go to libraries and the app template; the R5 tarball check to libraries only', () => {
+  test('the R1 code rules and the changeset check go to libraries and the app template; the R5 tarball check to libraries only', () => {
     for (const [path, profiles] of [
       ['.github/scripts/check-code-rules.mjs', ['library', 'app-template']],
+      ['.github/scripts/check-changeset.mjs', ['library', 'app-template']],
       ['.github/scripts/check-package.mjs', ['library']],
     ]) {
       const f = manifest.files.find((x) => x.path === path)
@@ -228,6 +229,7 @@ describe('the app-template profile (an application template, never published)', 
       '.editorconfig',
       '.gitattributes',
       '.github/dependabot.yml',
+      '.github/scripts/check-changeset.mjs',
       '.github/scripts/check-code-rules.mjs',
       '.github/scripts/check-deps.mjs',
       '.github/scripts/check-gates.mjs',
