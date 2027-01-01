@@ -50,6 +50,7 @@ A profile can get its **own variant** of a file under the usual path: the manife
 | `.github/scripts/check-code-rules.mjs` | R1: fails on `console.` in `src/` (exact-path exceptions in package.json `strutvane.allowConsole`, which must exist and still use the console) and on TODO/FIXME in `src/` or `test/` without `(#n)` or an issues URL. | library and app-template, once they have a `package.json` |
 | `.github/scripts/check-package.mjs` | R5: reads `npm pack --dry-run --json` and fails on tests, fixtures, coverage, env files, keys or `.npmrc` in the tarball, source maps with local absolute paths, a missing README/LICENSE (tarball) or CHANGELOG.md (repo), and `engines.node` below `>=24.3`. | library, once it has a `package.json` |
 | `RELEASE-READINESS.md` | **Create-once** (`once: true`): one row per gate R1–R9 with status, evidence link and date. Sync writes it only when missing; after that the repo owns it and it is never compared or overwritten. | library, once it has a `package.json` |
+| `LICENSE`, `TRADEMARKS.md` | **Create-once**: the MIT licence (`Copyright (c) 2026 Vishwajit Mall`) and the trademark policy (Strutvane™ and the logo belong to Vishwajit Mall; decision #136), so a new repo starts with both. After that the repo owns them. | every profile |
 | `.github/scripts/check-gates.mjs` | The `ci passed` aggregator: fails unless every job it `needs` succeeded; only the jobs in `SKIPPABLE` (`verify-macos`, outside release, nightly and manual runs) may be skipped. A cancelled job (often a macOS job that never got a runner) fails with the `gh run rerun --failed` hint. Fails closed on unknown results or a malformed input. | library and app-template, once they have a `package.json` |
 | `.github/scripts/check-deps.mjs` | Fails on `link:`/`file:`/`workspace:`/path dependencies and npm `overrides`, and on any `package-lock.json` entry that is a link or not resolved from `https://registry.npmjs.org/`. | library and app-template, once they have a `package.json` |
 | `app-template/tsconfig.base.json` → `tsconfig.base.json` | The library tsconfig without `isolatedDeclarations`, `declaration` and `declarationMap`: an app emits no `.d.ts` files, so explicit return types on every route handler and seeder buy nothing. Every safety flag is identical (tested). | app-template, once it has a `package.json` |
@@ -123,6 +124,12 @@ npm ci        # npm >= 11.19 (devEngines)
 npm run ci    # Biome + the node --test suites: sync, manifest, workflows, check-deps, check-code-rules, check-package, publish-if-new
 ```
 
+## Author
+
+Strutvane is created and maintained by **Vishwajit Mall** — [@vishwajitvm](https://github.com/vishwajitvm) · vishwajitmall50@gmail.com
+
+Trademarks: see [TRADEMARKS.md](TRADEMARKS.md).
+
 ## License
 
-[MIT](LICENSE) © 2026 The Strutvane Authors
+[MIT](LICENSE) © 2026 Vishwajit Mall

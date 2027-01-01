@@ -325,6 +325,16 @@
       "profiles": ["library", "meta", "app-template"]
     },
     {
+      "path": "LICENSE",
+      "when": "always",
+      "once": true
+    },
+    {
+      "path": "TRADEMARKS.md",
+      "when": "always",
+      "once": true
+    },
+    {
       "path": "RELEASE-READINESS.md",
       "when": "hasPackageJson",
       "profiles": ["library"],

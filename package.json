@@ -4,6 +4,11 @@
   "private": true,
   "description": "Canonical configs, CI workflows and the config-sync script shared by every Strutvane package repo.",
   "license": "MIT",
+  "author": {
+    "name": "Vishwajit Mall",
+    "email": "vishwajitmall50@gmail.com",
+    "url": "https://github.com/vishwajitvm"
+  },
   "type": "module",
   "engines": {
     "node": ">=24"
