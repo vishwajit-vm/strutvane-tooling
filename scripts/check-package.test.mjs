@@ -35,7 +35,14 @@ function makePackage(files) {
   return root
 }
 
-const BASE = ['package.json', 'README.md', 'LICENSE', 'dist/index.mjs', 'dist/index.d.mts']
+const BASE = [
+  'package.json',
+  'README.md',
+  'LICENSE',
+  'CHANGELOG.md',
+  'dist/index.mjs',
+  'dist/index.d.mts',
+]
 
 describe('checkPackFiles', () => {
   test('a normal tarball passes', () => {
@@ -57,12 +64,22 @@ describe('checkPackFiles', () => {
     const problems = checkPackFiles([...BASE, ...bad])
     assert.equal(problems.length, bad.length, problems.join('\n'))
   })
-  test('README and LICENSE must be in the tarball (any case, any extension)', () => {
-    assert.deepEqual(checkPackFiles(['package.json', 'readme.md', 'LICENCE.txt']), [])
+  test('README, LICENSE and CHANGELOG must be in the tarball (any case, any extension)', () => {
+    assert.deepEqual(
+      checkPackFiles(['package.json', 'readme.md', 'LICENCE.txt', 'changelog.md']),
+      [],
+    )
     assert.deepEqual(checkPackFiles(['package.json']), [
       'README is missing from the package',
       'LICENSE is missing from the package',
+      'CHANGELOG.md is missing from the package: add "CHANGELOG.md" to package.json "files"',
     ])
+  })
+  test('a CHANGELOG below the package root does not count', () => {
+    assert.deepEqual(
+      checkPackFiles(['package.json', 'README.md', 'LICENSE', 'dist/CHANGELOG.md']),
+      ['CHANGELOG.md is missing from the package: add "CHANGELOG.md" to package.json "files"'],
+    )
   })
 })
 
@@ -115,7 +132,7 @@ describe('check-package.mjs (script, real npm pack --dry-run)', () => {
     version: '1.0.0',
     license: 'MIT',
     engines: { node: '>=24.3' },
-    files: ['dist'],
+    files: ['dist', 'CHANGELOG.md'],
   }
 
   test('a clean package passes', () => {
@@ -151,6 +168,32 @@ describe('check-package.mjs (script, real npm pack --dry-run)', () => {
     ]) {
       assert.match(r.stderr, expected)
     }
+  })
+
+  test('a CHANGELOG.md in the repo but left out of "files" fails (tooling#25)', () => {
+    const dir = makePackage({
+      'package.json': { ...manifest, files: ['dist'] },
+      'README.md': '# x\n',
+      LICENSE: 'MIT\n',
+      'CHANGELOG.md': '# Changelog\n',
+      'dist/index.mjs': 'export const a = 1\n',
+    })
+    const r = runIn(dir)
+    assert.equal(r.status, 1)
+    assert.match(r.stderr, /CHANGELOG\.md is missing from the package: add "CHANGELOG\.md"/)
+  })
+
+  test('a package without a "files" list ships its CHANGELOG.md and passes', () => {
+    const { files: _omit, ...noFiles } = manifest
+    const dir = makePackage({
+      'package.json': noFiles,
+      'README.md': '# x\n',
+      LICENSE: 'MIT\n',
+      'CHANGELOG.md': '# Changelog\n',
+      'dist/index.mjs': 'export const a = 1\n',
+    })
+    const r = runIn(dir)
+    assert.equal(r.status, 0, r.stderr)
   })
 
   test('a private package is skipped', () => {
